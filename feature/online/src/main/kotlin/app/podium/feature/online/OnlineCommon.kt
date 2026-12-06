@@ -172,24 +172,28 @@ fun showTrackMenu(
     val liked = track.id in repository.likedIds.value
     val playable = track.availability !is Availability.Unavailable
     val artists = track.artists.filter { it.id != null }.distinctBy { it.id }
-    overlay.show(
-        MenuSpec(
-            track.title,
-            buildList {
-                if (playable && track.queuesHere) {
-                    add(MenuAction("Play next") { actions.playNext(track) })
-                    add(MenuAction("Add to Up Next") { actions.addToQueue(track) })
-                }
-                add(MenuAction(if (liked) "Remove from liked songs" else "Like") { repository.setLiked(track, !liked) })
-                add(MenuAction("Add to playlist") { showAddToPlaylist(overlay, listOf(track), repository, scope, navigate = navigate) })
-                if (canRecommend && playable) add(MenuAction("Start radio") { actions.startRadio(track) })
-                val album = track.album
-                if (album?.id != null) add(MenuAction("Go to album") { navigate(OnlinePlace.Collection(app.podium.core.model.PlaylistId(album.id!!.value), album.title, isAlbum = true)) })
-                artists.forEach { a -> add(MenuAction("Go to ${a.name}") { navigate(OnlinePlace.Artist(a.id!!, a.name)) }) }
-                if (track.source.providerUri != null) add(MenuAction("Share") { actions.share(track) })
-            },
-        ),
-    )
+    scope.launch {
+        val offline = if (liked) repository.offlineStatus(track) else null
+        overlay.show(
+            MenuSpec(
+                track.title,
+                buildList {
+                    if (playable && track.queuesHere) {
+                        add(MenuAction("Play next") { actions.playNext(track) })
+                        add(MenuAction("Add to Up Next") { actions.addToQueue(track) })
+                    }
+                    add(MenuAction(if (liked) "Remove from liked songs" else "Like") { repository.setLiked(track, !liked) })
+                    if (offline != null) add(MenuAction(offline, enabled = offline == "Save offline") { repository.saveOffline(track) })
+                    add(MenuAction("Add to playlist") { showAddToPlaylist(overlay, listOf(track), repository, scope, navigate = navigate) })
+                    if (canRecommend && playable) add(MenuAction("Start radio") { actions.startRadio(track) })
+                    val album = track.album
+                    if (album?.id != null) add(MenuAction("Go to album") { navigate(OnlinePlace.Collection(app.podium.core.model.PlaylistId(album.id!!.value), album.title, isAlbum = true)) })
+                    artists.forEach { a -> add(MenuAction("Go to ${a.name}") { navigate(OnlinePlace.Artist(a.id!!, a.name)) }) }
+                    if (track.source.providerUri != null) add(MenuAction("Share") { actions.share(track) })
+                },
+            ),
+        )
+    }
 }
 
 /**

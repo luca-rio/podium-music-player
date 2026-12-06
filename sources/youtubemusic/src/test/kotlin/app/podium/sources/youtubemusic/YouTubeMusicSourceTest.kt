@@ -204,7 +204,7 @@ class YouTubeMusicSourceTest {
     }
 
     @Test
-    fun `every song resolves directly as a stream, download is not permitted`() = runTest {
+    fun `every song resolves directly as a stream, songs can be saved offline`() = runTest {
         val fakeResolver = object : YouTubeMusicStreamResolver(
             YouTubeMusicSource.SOURCE_ID,
             YouTubeMusicDownloader({ "TestBrowser/1.0" })
@@ -249,7 +249,7 @@ class YouTubeMusicSourceTest {
         assertEquals("audio/webm", target.media.mimeType)
         assertEquals(160, target.media.claimedQuality?.bitrateKbps)
         assertEquals(Codec.OPUS, target.media.claimedQuality?.codec)
-        assertEquals(FacetResolution.Miss(MissReason.NOT_PERMITTED), customSource.playback.resolve(track, QualityRequest.Maximum, Purpose.DOWNLOAD))
+        assertEquals(resolved, customSource.playback.resolve(track, QualityRequest.Maximum, Purpose.DOWNLOAD))
         assertTrue(customSource.capabilities.value.isUsable(Capability.DIRECT_STREAM))
         assertFalse(customSource.capabilities.value.isUsable(Capability.REMOTE_PLAYBACK), "nothing is handed to another app")
         assertNull(customSource.playback.remoteTrackKey("aaaaaaaaaa1"))

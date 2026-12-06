@@ -208,7 +208,7 @@ class YouTubeMusicSource internal constructor(
                 Capability.HISTORY to account(CapabilityState.Available),
                 Capability.LIVE_RADIO to CapabilityState.Available,
                 Capability.DIRECT_STREAM to CapabilityState.Available,
-                Capability.DOWNLOADS to CapabilityState(CapabilityStatus.UNAVAILABLE, "Not permitted"),
+                Capability.DOWNLOADS to CapabilityState(CapabilityStatus.AVAILABLE),
             ),
         )
     }
@@ -681,6 +681,13 @@ class YouTubeMusicSource internal constructor(
 
     // --- Playback: in Podium, through Media3 -------------------------------------------------------------
 
+    override val downloads = object : app.podium.sources.api.DownloadFacet {
+        override fun permission(track: Track) =
+            if (track.source.sourceId == SOURCE_ID && track.kind == app.podium.core.model.MediaKind.SONG)
+                app.podium.sources.api.DownloadPermission.Allowed()
+            else app.podium.sources.api.DownloadPermission.NotApplicable
+    }
+
     override val playback: PlaybackFacet = object : PlaybackFacet {
         override val routes = setOf(PlaybackRoute.DIRECT)
 
@@ -689,7 +696,7 @@ class YouTubeMusicSource internal constructor(
 
         override suspend fun resolve(track: Track, quality: QualityRequest, purpose: Purpose): FacetResolution {
             if (track.source.sourceId != id) return FacetResolution.Miss(MissReason.NO_SOURCE)
-            if (purpose == Purpose.DOWNLOAD) return FacetResolution.Miss(MissReason.NOT_PERMITTED)
+            if (purpose == Purpose.DOWNLOAD && track.kind != app.podium.core.model.MediaKind.SONG) return FacetResolution.Miss(MissReason.NOT_PERMITTED)
             return resolver.resolve(track, quality)
         }
 

@@ -131,7 +131,7 @@ class PodiumPlaybackEngine(
         private set
 
     private val mediaSourceFactory: MediaSource.Factory =
-        DefaultMediaSourceFactory(ResolvingDataSource.Factory(DefaultDataSource.Factory(context), QueueDataSpecResolver()))
+        DefaultMediaSourceFactory(ResolvingDataSource.Factory(FavoriteAudioCache.playback(context), QueueDataSpecResolver()))
 
     /** Settings ▸ Equaliser (D-76), in each player's own audio path. */
     private val equalizer = EqualizerProcessor()
@@ -800,7 +800,9 @@ class PodiumPlaybackEngine(
             if (!NetworkPolicy.permits(target.media.uri)) {
                 throw PodiumResolveException(HealthOutcome.INVALID_MEDIA, "Refused an unencrypted stream off the listener's network")
             }
-            return dataSpec.withUri(Uri.parse(target.media.uri)).withAdditionalHeaders(target.media.headers)
+            val resolved = dataSpec.withUri(Uri.parse(target.media.uri)).withAdditionalHeaders(target.media.headers)
+            return if (target.media.sourceId.value == "ytmusic" && target.media.mimeType?.startsWith("audio/") == true)
+                resolved.buildUpon().setKey(target.media.cacheKey).build() else resolved
         }
     }
 

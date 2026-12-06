@@ -78,6 +78,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.work:work-runtime:2.10.1")
     implementation(project(":core:model"))
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))

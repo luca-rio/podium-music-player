@@ -70,6 +70,7 @@ class OnlineMusicRepository(
     private val store: OnlineLibraryStore,
     private val catalog: TrackCatalog,
     private val scope: CoroutineScope,
+    private val offline: OfflineFavorites? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) : OnlineRepository {
 
@@ -128,6 +129,7 @@ class OnlineMusicRepository(
      */
     suspend fun signOut() {
         store.forgetAccounts()
+        offline?.forgetAccounts()
         shelvesCache = null
         source()?.auth?.signOut() ?: registry.registered(MusicEnvironment.ONLINE).firstOrNull()?.auth?.signOut()
     }
@@ -273,15 +275,24 @@ class OnlineMusicRepository(
         .flatMapLatest { key -> store.likedTracks(key) }
         .map { currentSourceOnly(it).also(catalog::remember) }
 
+    override suspend fun offlineStatus(track: Track) = offline?.status(accountKey.value, track)
+    override fun saveOffline(track: Track) {
+        if (track.id in likedIds.value) offline?.update(accountKey.value, track, true)
+    }
+
     override fun setLiked(track: Track, liked: Boolean) {
         val key = accountKey.value
         likeWrites.incrementAndGet()
         scope.launch {
             store.setLiked(track, liked, key)
-            if (key == OnlineLibraryStore.DEVICE) return@launch
+            if (key == OnlineLibraryStore.DEVICE) {
+                offline?.update(key, track, liked)
+                return@launch
+            }
             val written = ask { s -> s.accountLibrary?.takeIf { it.canWriteLikes && s.descriptor.id == track.source.sourceId }?.setLiked(track, liked) }
             // The account didn't take it: put the cache back the way the account has it.
             if (written is Outcome.Failure && accountKey.value == key) store.setLiked(track, !liked, key)
+            else if (accountKey.value == key) offline?.update(key, track, liked)
         }
     }
 

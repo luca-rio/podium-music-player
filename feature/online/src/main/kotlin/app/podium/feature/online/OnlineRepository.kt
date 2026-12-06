@@ -85,6 +85,8 @@ interface OnlineRepository {
 
     val likedIds: StateFlow<Set<TrackId>>
     val likedTracks: Flow<List<Track>>
+    suspend fun offlineStatus(track: Track): String? = null
+    fun saveOffline(track: Track) {}
     fun setLiked(track: Track, liked: Boolean)
 
     val playlists: Flow<List<OnlinePlaylist>>

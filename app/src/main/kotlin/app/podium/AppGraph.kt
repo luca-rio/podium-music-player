@@ -73,7 +73,9 @@ class AppGraph(val context: Context) {
      * for an EXACT copy of an online song; the song's own source is the fallback. Never in the registry.
      */
     val customSources = CustomSources(credentials, health, appScope, clock::nowMillis)
-    val resolver = StreamResolver(registry, health, matcher, clock, equivalence = equivalence, preferred = customSources)
+    private val offlineFavorites = OfflineFavorites(context)
+    val resolver: StreamResolver by lazy { StreamResolver(registry, health, matcher, clock, equivalence = equivalence, preferred = customSources,
+        ownedCopies = listOf(app.podium.sources.api.resolve.OwnedCopyLocator { track -> offlineFavorites.find(online.accountKey.value, track) })) }
 
     val libraryStore = LibraryStore(database)
     val catalog = TrackCatalog(registry) { id -> libraryStore.track(id) }
@@ -173,7 +175,7 @@ class AppGraph(val context: Context) {
 
     /** ONLINE's own library: liked songs, playlists, history (D-34), per account (D-38). */
     val onlineStore = OnlineLibraryStore(database)
-    val online = OnlineMusicRepository(registry, health, onlineStore, catalog, appScope)
+    val online = OnlineMusicRepository(registry, health, onlineStore, catalog, appScope, offline = offlineFavorites)
 
     /** Settings ▸ YouTube Music: the account, the app that plays, and how hand-off behaves. */
     val onlineService = AppOnlineServiceSettings(this)
